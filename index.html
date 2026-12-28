@@ -207,11 +207,16 @@ section { scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="ae" viewBox="183 272 714 535">
-    <path d="M412 272H544L772 807H637L477 434L368 690H537L587 807H183Z"/>
-    <path d="M564 272H897V389H613Z"/>
-    <path d="M654 482H897V599H703Z"/>
-    <path d="M743 690H897V807H793Z"/>
+  <!-- Balanced AE mark: A-frame with clean diagonal seam + 3 horizontal E bars -->
+  <symbol id="ae" viewBox="0 0 800 540">
+    <!-- A outer frame & left leg (with gap on right side) -->
+    <path d="M 225 40 H 335 L 495 495 H 395 L 368 415 H 188 L 152 495 H 45 Z M 216 345 H 344 L 280 155 Z"/>
+    <!-- E top bar (slanted left edge matching A right leg) -->
+    <path d="M 358 40 H 735 V 158 H 400 Z"/>
+    <!-- E middle bar -->
+    <path d="M 416 214 H 735 V 326 H 458 Z"/>
+    <!-- E bottom bar -->
+    <path d="M 474 382 H 735 V 495 H 516 Z"/>
   </symbol>
   <symbol id="bars" viewBox="0 0 22 16">
     <path d="M4 0H22V4H6Z"/><path d="M2 6H22V10H4Z"/><path d="M0 12H22V16H2Z"/>
@@ -244,7 +249,7 @@ section { scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
         <p class="stack-line mono"><span>HTML</span><span>CSS</span><span>JavaScript</span><span>Java</span></p>
       </div>
       <div class="stage" id="stage" aria-label="Interactive 3D version of the AE logo">
-        <div class="fallback"><svg class="logo" viewBox="183 272 714 535" aria-hidden="true"><use href="#ae"/></svg></div>
+        <div class="fallback"><svg class="logo" viewBox="0 0 800 540" aria-hidden="true"><use href="#ae"/></svg></div>
         <span class="stage-cap mono" id="stage-cap" hidden>Move your cursor</span>
       </div>
     </div>
@@ -369,17 +374,35 @@ section { scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
   var camera = new T.PerspectiveCamera(35, 1, 0.1, 100);
   function cssColor(name) { return new T.Color(getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#2f6bff"); }
 
+  // Balanced AE pieces matching the SVG symbol
   var P = {
-    a: [[412,272],[544,272],[772,807],[637,807],[477,434],[368,690],[537,690],[587,807],[183,807]],
-    b1: [[564,272],[897,272],[897,389],[613,389]],
-    b2: [[654,482],[897,482],[897,599],[703,599]],
-    b3: [[743,690],[897,690],[897,807],[793,807]]
+    a: [
+      [225,40],[335,40],[495,495],[395,495],[368,415],[188,415],[152,495],[45,495]
+    ],
+    b1: [[358,40],[735,40],[735,158],[400,158]],
+    b2: [[416,214],[735,214],[735,326],[458,326]],
+    b3: [[474,382],[735,382],[735,495],[516,495]]
   };
+  var aHole = [[216,345],[344,345],[280,155]];
   var depthZ = { a: 0, b1: 0.55, b2: 1.0, b3: 1.45 };
-  function shape(pts) {
+
+  function shape(pts, holePts) {
     var s = new T.Shape();
-    pts.forEach(function (p, i) { var x = (p[0] - 540) / 100, y = -(p[1] - 539.5) / 100; if (i) s.lineTo(x, y); else s.moveTo(x, y); });
-    s.closePath(); return s;
+    pts.forEach(function (p, i) {
+      var x = (p[0] - 400) / 110, y = -(p[1] - 270) / 110;
+      if (i) s.lineTo(x, y); else s.moveTo(x, y);
+    });
+    s.closePath();
+    if (holePts && holePts.length) {
+      var h = new T.Path();
+      holePts.forEach(function (p, i) {
+        var x = (p[0] - 400) / 110, y = -(p[1] - 270) / 110;
+        if (i) h.lineTo(x, y); else h.moveTo(x, y);
+      });
+      h.closePath();
+      s.holes.push(h);
+    }
+    return s;
   }
 
   var accent = cssColor("--accent"), accentSoft = cssColor("--accent-soft");
@@ -387,8 +410,11 @@ section { scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }
   var edgeMat = new T.LineBasicMaterial({ color: accentSoft, transparent: true, opacity: 0.6 });
   var group = new T.Group(); scene.add(group);
   var pieces = [];
-  Object.keys(P).forEach(function (k, i) {
-    var geo = new T.ExtrudeGeometry(shape(P[k]), { depth: 0.42, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 2 });
+
+  var keys = ["a", "b1", "b2", "b3"];
+  keys.forEach(function (k, i) {
+    var shp = k === "a" ? shape(P[k], aHole) : shape(P[k]);
+    var geo = new T.ExtrudeGeometry(shp, { depth: 0.42, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.035, bevelSegments: 2 });
     geo.translate(0, 0, -0.21);
     var m = new T.Mesh(geo, mat);
     m.add(new T.LineSegments(new T.EdgesGeometry(geo, 30), edgeMat));
